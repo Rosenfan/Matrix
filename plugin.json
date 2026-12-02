@@ -1,0 +1,20 @@
+{
+  "name": "matrix",
+  "displayName": "Matrix",
+  "version": "0.4.0",
+  "description": "AI coding guardrails for solo builders and Vibe Coders: set PRODUCT.md boundaries, challenge requests with 3-tier options before editing, verify with real tests and plain-language steps, and prune bloat safely.",
+  "author": {
+    "name": "Rosenfan",
+    "url": "https://github.com/Rosenfan"
+  },
+  "homepage": "https://github.com/Rosenfan/Matrix#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Rosenfan/Matrix.git"
+  },
+  "suggestedPrompts": [
+    "Use matrix-init to define PRODUCT.md boundaries or audit this existing project",
+    "Use matrix to review my change request and propose 3 options before editing",
+    "Use matrix-prune to run a subtract-only cleanup check after a milestone"
+  ]
+}

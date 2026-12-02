@@ -1,45 +1,161 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { createDistribution } from "./distribution.js";
-import { MATRIX_SKILLS, MATT_SKILLS, PLATFORMS, PLATFORM_IDS, sourceSkillsRoot } from "./catalog.js";
+import { fileURLToPath } from "node:url";
 
-export { MATRIX_SKILLS, MATT_SKILLS, sourceSkillsRoot };
+export const MATRIX_SKILLS = Object.freeze(["matrix-init", "matrix", "matrix-prune"]);
+export const RETIRED_SKILLS = Object.freeze([
+  "matrix-open", "matrix-design", "matrix-build", "matrix-verify",
+  "matrix-archive", "matrix-hotfix", "matrix-tweak", "matrix-status",
+  "matrix-claude", "matrix-handoff"
+]);
+export const LANGUAGES = Object.freeze(["en", "zh-CN"]);
+export const SCOPES = Object.freeze(["project", "global"]);
+export const TARGETS = Object.freeze({
+  agents: { id: "agents", name: "Agent Skills (.agents/skills)", segments: [".agents", "skills"] },
+  claude: { id: "claude", name: "Claude Code (.claude/skills)", segments: [".claude", "skills"] },
+  zcode: { id: "zcode", name: "ZCode (.zcode/skills)", segments: [".zcode", "skills"] }
+});
 
-export function destinationFor({ scope, projectRoot, platform = "claude-code", home }) {
-  const base = scope === "global" ? (home ?? process.env.USERPROFILE ?? process.env.HOME) : projectRoot;
-  return PLATFORMS[platform].skillRoot(base);
+const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function pathExists(targetPath) {
+  try {
+    fs.lstatSync(targetPath);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function inspectInstallation(destination) {
-  const inspect = (names) => names.filter((skill) => {
-    try { return Boolean(destination) && requireExists(destination, skill); } catch { return false; }
-  });
-  const installed = inspect(MATRIX_SKILLS);
-  const mattInstalled = inspect(MATT_SKILLS);
-  return { installed, missing: MATRIX_SKILLS.filter((skill) => !installed.includes(skill)), mattInstalled, mattMissing: MATT_SKILLS.filter((skill) => !mattInstalled.includes(skill)) };
+function fail(code, message, extra = {}) {
+  return { ok: false, code, message, ...extra };
 }
 
-function requireExists(destination, skill) {
-  // Avoid exposing a second installation policy through this legacy helper.
-  return fs.existsSync(path.join(destination, skill, "SKILL.md"));
+function validateInputs({ target, scope, language, checkLanguage = true } = {}) {
+  if (!Object.hasOwn(TARGETS, target)) {
+    return fail("INVALID_INTENT", `Unknown target "${target}". Use: ${Object.keys(TARGETS).join(", ")}.`);
+  }
+  if (!SCOPES.includes(scope)) {
+    return fail("INVALID_INTENT", `Unknown scope "${scope}". Use: ${SCOPES.join(", ")}.`);
+  }
+  if (checkLanguage && !LANGUAGES.includes(language)) {
+    return fail("INVALID_INTENT", `Unsupported language "${language}". Use: ${LANGUAGES.join(", ")}.`);
+  }
+  return null;
 }
 
-export function installMatrix({ destination, mode = "copy", conflict = "error", dryRun = false }) {
-  const projectRoot = path.resolve(destination, "..", "..");
-  const platform = PLATFORM_IDS.find((id) => PLATFORMS[id].skillRoot(projectRoot) === path.resolve(destination)) ?? "claude-code";
-  const distribution = createDistribution();
-  const evaluation = distribution.evaluate({ projectRoot, scope: "project", platforms: [platform], mode, matrixPolicy: conflict === "replace" ? "replace" : "safe", dryRun });
-  if (!evaluation.ok) throw new Error(evaluation.diagnostics?.[0]?.message ?? evaluation.code);
-  const result = distribution.commit(evaluation.plan);
-  if (!result.ok) throw new Error(result.error ?? result.code);
-  return { installed: result.committed ?? MATRIX_SKILLS, skipped: [], existing: [], backupRoot: result.backups?.[0] ? result.backups[0].backup : null };
+export function sourceSkillsDir(language = "en") {
+  if (!LANGUAGES.includes(language)) {
+    throw new Error(`Unsupported language "${language}". Use: ${LANGUAGES.join(", ")}.`);
+  }
+  const dir = language === "zh-CN"
+    ? path.join(PACKAGE_ROOT, "locales", "zh-CN", "skills")
+    : path.join(PACKAGE_ROOT, "skills");
+  for (const skill of MATRIX_SKILLS) {
+    if (!fs.existsSync(path.join(dir, skill, "SKILL.md"))) {
+      throw new Error(`Matrix package is incomplete: missing ${language} skill "${skill}".`);
+    }
+  }
+  return dir;
 }
 
-export function installMattSkills({ projectRoot, platforms = ["claude-code"], skills = MATT_SKILLS, global = false, timeout = 300_000 }) {
-  void projectRoot; void platforms; void skills; void global; void timeout;
-  const error = new Error("Direct Matt installation was retired; run matrix init --with-mattpocock so Distribution owns the complete Matrix/Matt transaction.");
-  error.code = "MATT_DIRECT_INSTALL_UNSUPPORTED";
-  throw error;
+export function targetSkillsDir({ target = "agents", scope = "project", cwd = process.cwd(), home = os.homedir() } = {}) {
+  const invalid = validateInputs({ target, scope, checkLanguage: false });
+  if (invalid) throw new Error(invalid.message);
+  const base = scope === "global" ? path.resolve(home) : path.resolve(cwd);
+  return path.join(base, ...TARGETS[target].segments);
 }
 
-export function findPython() { return null; }
+/**
+ * Copy the 3 Matrix v0.4 skills into a target skill directory without creating `.matrix/`
+ * or touching unrelated user skills.
+ */
+export function installSkills({
+  target = "agents",
+  scope = "project",
+  language = "en",
+  cwd = process.cwd(),
+  home = os.homedir(),
+  force = false,
+  dryRun = false
+} = {}) {
+  const invalid = validateInputs({ target, scope, language });
+  if (invalid) return invalid;
+
+  const resolvedCwd = path.resolve(cwd);
+  if (scope === "project" && (!fs.existsSync(resolvedCwd) || !fs.statSync(resolvedCwd).isDirectory())) {
+    return fail("INVALID_DIRECTORY", `Not a directory: ${resolvedCwd}`);
+  }
+
+  const srcDir = sourceSkillsDir(language);
+  const destination = targetSkillsDir({ target, scope, cwd: resolvedCwd, home });
+  const existing = MATRIX_SKILLS.filter((skill) => pathExists(path.join(destination, skill)));
+  const retiredPresent = RETIRED_SKILLS.filter((skill) => pathExists(path.join(destination, skill)));
+
+  if (existing.length > 0 && !force) {
+    return fail(
+      "ALREADY_EXISTS",
+      `Existing Matrix skills found in ${destination}: ${existing.join(", ")}. Re-run with --force to replace them.`,
+      { destination, target, scope, language, existing, retiredPresent }
+    );
+  }
+
+  if (!dryRun) {
+    fs.mkdirSync(destination, { recursive: true });
+    for (const skill of MATRIX_SKILLS) {
+      const dst = path.join(destination, skill);
+      if (pathExists(dst)) fs.rmSync(dst, { recursive: true, force: true });
+      fs.cpSync(path.join(srcDir, skill), dst, { recursive: true });
+    }
+  }
+
+  return {
+    ok: true,
+    code: dryRun ? "DRY_RUN" : "OK",
+    destination,
+    target,
+    scope,
+    language,
+    installed: [...MATRIX_SKILLS],
+    retiredPresent
+  };
+}
+
+/**
+ * Remove only the 3 Matrix v0.4 skill directories from the target directory.
+ */
+export function uninstallSkills({
+  target = "agents",
+  scope = "project",
+  cwd = process.cwd(),
+  home = os.homedir(),
+  dryRun = false
+} = {}) {
+  const invalid = validateInputs({ target, scope, checkLanguage: false });
+  if (invalid) return invalid;
+
+  const destination = targetSkillsDir({ target, scope, cwd, home });
+  const removed = [];
+  const skipped = [];
+
+  for (const skill of MATRIX_SKILLS) {
+    const dst = path.join(destination, skill);
+    if (pathExists(dst)) {
+      if (!dryRun) fs.rmSync(dst, { recursive: true, force: true });
+      removed.push(skill);
+    } else {
+      skipped.push(skill);
+    }
+  }
+
+  return {
+    ok: true,
+    code: dryRun ? "DRY_RUN" : "OK",
+    destination,
+    target,
+    scope,
+    removed,
+    skipped
+  };
+}

@@ -1,380 +1,67 @@
-# Matrix Workflow
+# Matrix
 
-A general-purpose autonomous agent workflow inspired by [Comet](https://github.com/rpamis/comet), with two tiers behind one entrypoint. **Auto** lets the Agent understand a goal, decide the approach itself, and prove the result with checks the Runtime executes. **Classic** is the five-phase evidence-driven development workflow: it works out of the box with Matrix's built-in baseline or conditionally invokes a verified cohort of [Matt Pocock's agent skills](https://github.com/mattpocock/skills) under **Arch** without giving up lifecycle ownership.
+**AI coding guardrails for solo builders and Vibe Coders.**
 
-English | **[中文](./README.zh-CN.md)**
-
-<p align="center">
-  <img src="./assets/matrix-workflow-poster-en.svg" alt="Matrix Workflow" width="100%">
-</p>
+[English](./README.md) | **[中文](./README.zh-CN.md)**
 
 ---
 
-## Table of Contents
+## Why Matrix?
 
-- [Why Matrix?](#why-matrix)
-- [What It Does](#what-it-does)
-- [Prerequisites](#prerequisites)
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Auto and Classic](#auto-and-classic)
-- [Workflow Phases](#workflow-phases)
-- [How It Works](#how-it-works)
-- [Workflow Types](#workflow-types)
-- [Integration with Matt Pocock's Skills](#integration-with-matt-pococks-skills)
-- [Auditing an External Skill](#auditing-an-external-skill)
-- [License](#license)
+Modern AI coding models write code fast. Too fast. Without guardrails, three things happen to almost every project:
+
+1. **You ask for an idea, and the AI says "yes" to everything** — after 20 prompts your app is bloated and fragile.
+2. **After edits, you get a wall of code diff** — it says "Done!", yet you can't tell whether it actually tested anything or broke existing flows.
+3. **You ask "how can I clean up or improve this?"** — and the AI invents new modules and rewrites everything until it crashes.
+
+Matrix v0.4 doesn't micro-manage how the AI writes code. It puts **3 simple guardrails** around your project — plus one tiny `PRODUCT.md` boundary file (≤ 10 lines). No hidden `.matrix/` folder, no state machine bloat.
 
 ---
 
-## Why Matrix
+## Install in 30 Seconds
 
-[Matt Pocock's skills](https://github.com/mattpocock/skills) provide focused capabilities such as `/grilling`, `/tdd`, and `/code-review`. Using independent tools without a lifecycle owner leads to common problems:
-
-- **No process memory**: You grill, then implement, but there's no record of what was decided
-- **Phase confusion**: Did we finish design? Are we in build? Hard to tell after context loss
-- **Silent scope creep**: Requirements change mid-build without returning to design
-- **Missing evidence**: "Looks done" without verification proof
-
-Matrix solves this with one deterministic state machine, explicit phases, guard conditions, and artifact tracking — inspired by [Comet](https://github.com/rpamis/comet)'s phase-based approach. Skills can assist a phase, but Matrix always owns the lifecycle.
-
----
-
-## What It Does
-
-One entrypoint, `$matrix`, routes every request to one of two workflows:
-
-```
-auto (default for new projects):   understand → execute → verify → close
-classic full:                      open → design → build → verify → archive
-classic hotfix/tweak lightweight:  open ─────────→ build → verify → archive
-```
-
-- **Auto** works for any goal, in code or outside it. The Agent investigates before asking, decides the technical approach itself, and proves the result with check commands that the Runtime executes.
-- **Classic** is the five-phase development workflow. It runs with Matrix's built-in baseline (`prim`) when Matt Skills are absent, or **Arch** when the verified Matt Skills cohort is installed to invoke atomic Skills only when task facts trigger them.
-
-Recovery paths are controlled Runtime intents:
-
-```text
-build  --design-gap--------------------> design
-verify --verification-failed-----------> build
-verify --acceptance-or-design-gap------> design
-any active phase --abort--------------> aborted
-```
-
-Each phase:
-- Has specific deliverables (artifacts)
-- Has guard conditions that must pass
-- Logs all transitions
-- Survives context loss (state on disk)
-
----
-
-## Prerequisites
-
-- [Claude Code](https://docs.anthropic.com/claude-code), [Codex](https://openai.com/codex), or [ZCode](https://zcode.ai) installed as the Skill host (agents that read the Agent Skills open-standard `.agents/skills` directory — opencode, Kimi Code, and other compatible tools — share the Codex installation)
-- Node.js 22+ and `npm` on `PATH` (for the Matrix CLI)
-- Python is optional during the compatibility window; new installations use the bundled Node workflow runtime.
-- Git is only needed when installing from GitHub or contributing to Matrix.
-
----
-
-## Installation
-
-Install the Matrix CLI once:
+### Option 1: Antigravity (`agy`) Plugin (Recommended)
 
 ```bash
-npm install --global @rosenfan/matrix
+agy plugin install https://github.com/Rosenfan/Matrix
 ```
 
-Then initialize Matrix inside any project:
+Includes the 3 core skills plus a lightweight, zero-intrusion `SessionStart` hook that automatically reminds the agent of your `PRODUCT.md` when a project has one.
+
+### Option 2: Claude Code Plugin
+
+Install directly from this repository as a Claude Code plugin (`.claude-plugin/plugin.json` shares the same `skills/`).
+
+### Option 3: Pure Skill Tools (Codex, OpenCode, Kimi Code, ZCode, etc.)
 
 ```bash
-cd /path/to/your/project
-matrix init
+# Using Vercel's skills CLI
+npx skills add Rosenfan/Matrix
+
+# Or using Matrix's zero-dependency fallback CLI (supports en / zh-CN)
+npx @rosenfan/matrix install
+npx @rosenfan/matrix install --lang zh-CN
 ```
 
-The interactive setup lets you:
-
-- Choose English or Chinese, project or global Matrix discovery scope, and any combination of Claude Code, Codex, and ZCode
-- Default to the **Auto** workflow with `balanced` autonomy, or choose **Classic** to keep the five-phase development workflow. The Matt Skills question appears only for Classic
-- Copy skills (recommended) or symlink them for local development
-- Safely reconfigure an existing installation with an automatic backup
-- Classic only: review all 27 official Matt Skills v1.3.1 roles and install the 25 compatible Skills into the target project (automatically enabling **Arch**; skipping Matt Skills keeps Classic on its built-in baseline)
-
-For automation and CI:
-
-```bash
-# Safe non-interactive installation for both verified platforms: Auto workflow (the default), balanced autonomy, two Matrix Skills
-matrix init --yes --platform claude-code --platform codex
-
-# Auto, waiting for your confirmation before every Run starts executing
-matrix init --yes --autonomy strict
-
-# Classic workflow without Matt Skills: the five phases and all nine Matrix Skills
-matrix init --yes --default-workflow classic --without-mattpocock
-
-# Classic with the reviewed Matt Skills and Arch orchestration
-matrix init --yes --default-workflow classic --with-mattpocock
-
-# Replace locally modified Matt Skills only after an explicit backup authorization
-matrix init --yes --default-workflow classic --with-mattpocock --force-matt
-
-# Preview exactly what would change (including backups) without writing
-matrix init --platform codex --dry-run --json
-
-# Inspect Matrix ownership, project-local Matt compatibility, and the selected platform
-matrix doctor --platform codex
-```
-
-Update an initialized project:
-
-```bash
-# Check for a newer Matrix CLI, confirm the plan, then refresh this project's installed assets
-matrix update
-
-# Offline or local-development refresh: skip the npm registry and use the current CLI package
-matrix update --skip-self-update
-
-# Non-interactive update after CI has explicitly authorized writes
-matrix update --yes
-```
-
-`matrix update` preserves the installation's scope, platforms, language, mode, default workflow, and orchestration. It first validates a newer npm package in isolation, then re-runs the new CLI to refresh Matrix assets. In a Classic project, when the local Matt Skills are incomplete or outdated, an interactive `matrix update` asks once and repairs them to the supported release in the same run — CLI upgrade, asset refresh, and Matt repair complete in a single command (`--with-mattpocock` gives non-interactive/CI the same behavior; `--force-matt` additionally replaces locally modified Matt Skills and requires that flag; Matt Skills are never removed by `matrix update`). `--all` extends the run to every indexed project (`~/.matrix/projects.json`); each project updates in isolation and missing directories are pruned from the index. npm and project assets are separate transactions: if asset refresh fails after a CLI upgrade, run `matrix update --skip-self-update` to retry. On Windows the self-update chain runs npm through Node (no shell), so one-command upgrades work without manual steps. An Auto project skips the Matt check: Matt Skills are optional there, and `matrix update` never installs or upgrades them on its own.
-
-**Upgrading an existing project**: a project initialized before 0.2.0 stays on Classic after `matrix update` — the update never switches workflows — and prints the command to opt in, `matrix init --default-workflow auto`. Run `matrix init --default-workflow classic` to switch back.
-
-Classic keeps the binding introduced in Matrix 0.1.7 to Matt Skills v1.3.1 at commit `24fe0ef7737efae15c87225755e9f6f5965e4888`. `matrix init --with-mattpocock` always uses that exact archive and its reviewed 25-Skill compatible manifest, even if upstream has a newer release. The two official but incompatible Skills, `implement` and `implement-spec`, are not Matrix-managed or installed. Matrix scope controls Matrix Skill discovery only: Matt Skills and `.matrix/matt-installation.json` are always project-local. Global Matt copies are preserved but never used to complete project readiness. Upstream v1.3.1 also renamed the domain-doc convention: Matt Skills now read `GLOSSARY.md`/`GLOSSARY-MAP.md` instead of `CONTEXT.md`/`CONTEXT-MAP.md`; rename existing files with `git mv` after updating.
-
-Matrix ships dedicated platform entries only for agents with their own skill-directory convention: Claude Code (`.claude/skills`), Codex (`.agents/skills`), and ZCode (`.zcode/skills`). Installing the Codex platform also serves every agent that reads the Agent Skills open-standard `.agents/skills` directory by default — opencode, Kimi Code, and other compatible tools pick up Matrix and Matt Skills from there without a separate Matrix platform.
-
-The language selected by `matrix init` controls the prose in new Matrix artifacts. Markdown headings required by Matrix guards remain stable English tokens; the artifact body is Chinese for `zh-CN` and English for `en`. A change freezes this language at creation time.
-
-To install directly from GitHub instead of npm:
-
-```bash
-npm install --global github:Rosenfan/Matrix
-```
-
-An Auto installation installs only `matrix` and `matrix-status`; a Classic installation installs all nine:
-- `matrix/` — Entry point: routes to the Auto or Classic workflow and manages state
-- `matrix-open/` — Classic open phase and canonical proposal
-- `matrix-design/` — Classic design, plan, and Contract approval
-- `matrix-build/` — Classic bounded implementation and build evidence
-- `matrix-verify/` — Classic test and two-axis review evidence
-- `matrix-archive/` — Classic archive phase
-- `matrix-hotfix/` — Classic shortcut for small bugs
-- `matrix-tweak/` — Classic shortcut for bounded changes
-- `matrix-status/` — Check current state
+Add `--target claude` (`.claude/skills`), `--target zcode` (`.zcode/skills`), or `--global` if needed. To remove: `npx @rosenfan/matrix uninstall`.
 
 ---
 
-## Quick Start
+## The 3 Commands
 
-In Claude Code:
-
-```
-$matrix I want to add user authentication
-```
-
-In a project on the Auto workflow (the default for new installations), Matrix will:
-1. Start a Run and keep the request unchanged
-2. Understand: investigate the repository, docs, and Git history before asking anything, then decide the technical approach itself
-3. Frame: freeze the goal, the acceptance items, and the check commands — a clear request proceeds, a vague or wide one is confirmed with you once
-4. Execute and submit: the Runtime runs the frozen checks itself and records the real exit status
-5. Verify and close: review on two axes with an honestly declared reviewer, then archive the Run
-
-In a project on the Classic workflow, Matrix will:
-1. Initialize a change with workflow type `full` and frozen orchestration `prim|arch`
-2. Enter `open`; Prim works directly, while Arch invokes only proven requirement triggers
-3. Create `proposal.md` with Goal, Scope, Non-goals, Acceptance, Risks
-4. Guard check: are all sections substantive?
-5. If pass → transition to `design`
+| Command | When to use it | What it actually does |
+| --- | --- | --- |
+| **`matrix-init`** | Starting a fuzzy new idea, or opening an existing messy repo | **New project**: asks 3 plain questions and creates a ≤10-line `PRODUCT.md` (including what NOT to build).<br>**Existing project**: reads first without editing code, gives a plain-language Feature Map + Bloat Spots + draft `PRODUCT.md`, and reminds you to take a Git savepoint. |
+| **`matrix`** | Asking for a new feature, behavior change, or bug fix | Checks `PRODUCT.md`, challenges unnecessary bloat, and gives **3 plain options (Don't change / Minimal / Full)** — **stops and waits for your pick** before touching code.<br>After coding, runs real test/build checks and gives **3 plain-language steps** you can click/run yourself to verify. *(Pure Q&A and 1-line typo fixes skip the gate.)* |
+| **`matrix-prune`** | After finishing a milestone, when the app feels bloated or messy | **Subtract-only iron law**: never proposes new features or big rewrites. Scans against `PRODUCT.md` for dead code, duplicates, off-scope bloat, and real crash bugs, sorted from **low risk → high risk**, then cleans only what you check off and runs the full test suite. |
 
 ---
 
-## Auto and Classic
+## What It Puts in Your Project
 
-| | Auto | Classic |
-|---|---|---|
-| Phases | `understand → execute → verify → close` | `full`: `open → design → build → verify → archive`; `hotfix` and `tweak` skip design |
-| Default for | new installations | projects initialized before 0.2.0 |
-| Scope | any goal: code, research, architecture review, operations, documents | software development changes |
-| Skills installed | `matrix`, `matrix-status` | all nine Matrix Skills |
-| Matt Skills | optional; not required and not hash-checked | optional (built-in `prim` baseline); a frozen v1.3.1 cohort under `Arch` |
-| Proof of done | checks executed by the Runtime at `run submit`, plus a declared review source | guard conditions, Contract identity, review receipts |
-
-In Auto, the Agent interrupts you for only three reasons: different readings of the request lead to materially different results, a fact only you hold is missing, or an irreversible or high-risk outward action comes next. Everything else — structure, libraries, test strategy — is decided by the Agent and recorded in the Run's brief.
-
-Skills call the project's bundled Runtime directly (`node <matrix-skill-directory>/scripts/matrix-runtime.mjs <args>`); the `matrix workflow` form below reaches the same Runtime:
-
-```bash
-matrix workflow inspect
-matrix workflow run start --request "<text>"
-matrix workflow run frame --goal "<text>" --accept "A1=<text>" --check "C1=<command>" --expect-revision <n>
-matrix workflow run submit --summary "<text>" --expect-revision <n>
-matrix workflow run verify --reviewer self --result "A1=passed" --expect-revision <n>
-matrix workflow run close --expect-revision <n>
-```
-
-Every command returns a `continuation` holding the exact next command. Pure questions, read-only investigations, and single-file typo fixes skip the Run entirely.
-
-Switch workflows with `matrix init --default-workflow auto` or `matrix init --default-workflow classic`. `--autonomy <balanced|strict>` decides whether every Run waits for your confirmation before it executes.
-
----
-
-## Workflow Phases
-
-These phases belong to the Classic workflow. Auto has its own four phases; see [Auto and Classic](#auto-and-classic).
-
-| Phase | Arch capabilities (triggered, not a fixed sequence) | Deliverables | Guard Condition |
-|-------|------------------------------------------------------|--------------|-----------------|
-| **open** | `/grilling`, `/domain-modeling` | `proposal.md`; optional repository-standard context/ADR evidence | Goal, Scope, Non-goals, Acceptance, Risks present |
-| **design** | `/domain-modeling`, `/research`, `/prototype`, `/codebase-design`, conditional `/writing-for-agents` | `design.md`, `plan.md` | Decisions, Test seams, Steps documented |
-| **build** | `/tdd`, `/diagnosing-bugs`, conditional `/writing-for-agents` and generate-only `/wizard` | Code, `verification.md` | Exact approved Contract matches; build evidence recorded |
-| **verify** | `/code-review` | Test evidence, two-axis review, Arch receipt | Evidence is substantive; Arch receipt matches the current Contract, review, and workspace |
-| **archive** | None; Matrix-owned in both modes | Archive record | Verify guard passed |
-
----
-
-## How It Works
-
-State is stored in `.matrix/`:
-
-```
-.matrix/
-├── active.json              # Current change ID (classic)
-├── current-run.json         # Run that holds the workspace lease (auto)
-├── config.yaml              # default_workflow, autonomy_level, budgets
-├── changes/
-│   └── <change-id>/         # Classic change
-│       ├── matrix.yaml      # Canonical workflow, orchestration, phase, status, revision
-│       ├── workspace-baseline.json # Lightweight implementation-order boundary
-│       ├── events.jsonl
-│       └── artifacts/
-│           ├── proposal.md
-│           ├── design.md
-│           ├── plan.md
-│           ├── verification.md
-│           └── evidence-history/
-├── runs/
-│   └── <run-id>/            # Auto Run
-│       ├── state.json       # matrix/run/v1
-│       ├── events.jsonl
-│       ├── brief.md
-│       ├── verification.md  # Rendered by the Runtime; read-only for the Agent
-│       └── logs/            # Check output; never committed
-└── archive/
-    ├── <change-id>/         # Archived classic changes
-    └── runs/
-        └── <run-id>/        # Archived Runs
-```
-
-The Classic state machine enforces transitions:
-
-```bash
-# Check guard
-matrix workflow guard open
-
-# Advance (only if guard passes)
-matrix workflow transition design
-
-# Lightweight: approve the compact proposal and enter Build (executor choice merged into the same pause)
-matrix workflow transition build --confirmed --executor <current|model|subagent|handoff:<agent-id>>
-
-# Return from verification failure; stale evidence is retained in history
-matrix workflow return build --reason verification-failed
-
-# Abort without deleting artifacts or undoing worktree changes
-matrix workflow abort --reason requirement-cancelled
-
-# Final Archive is a mandatory two-step optimistic commit
-matrix workflow archive --dry-run
-matrix workflow archive --expect-preflight <sha256-returned-by-dry-run>
-# hotfix/tweak commit command additionally carries --confirmed
-
-# Diagnose an interrupted Workflow without writing
-matrix workflow doctor
-
-# Repair only the exact transaction or stale lock reported by doctor
-matrix workflow doctor --repair --transaction <id> --strategy <continue|rollback>
-matrix workflow doctor --repair --lock <id>
-```
-
-In Classic, `matrix.yaml` is the only canonical workflow/orchestration/phase/status/revision record, using `matrix/change/v2`. Full approval binds the exact bytes of proposal/design/plan. Lightweight approval binds the compact proposal, requires explicit confirmation, and compares the project with its initialization baseline so implementation cannot precede approval. Contract drift blocks later phases. Final Archive uses a read-only dry-run and hash-bound commit; shortcut workflows additionally require explicit confirmation. Multi-file mutations remain protected by durable journals.
-
----
-
-## Workflow Types
-
-Workflow types belong to the Classic workflow.
-
-| Type | When to Use | Phases |
-|------|-------------|--------|
-| **full** | New features, architecture changes | All 5 phases |
-| **hotfix** | Reproducible small bugs | Simplified: open → build → verify → archive |
-| **tweak** | Bounded changes, no API/schema impact | Simplified: open → build → verify → archive |
-
-Hotfix and tweak reference the same internal `lightweight` transition profile. They differ only in routing and evidence: hotfix requires reproduction/root-cause/regression evidence; tweak requires behavior-boundary, diff, and scope-review evidence.
-
----
-
-## Token-Lean Multi-Model & Multi-Agent Collaboration
-
-Matrix treats `.matrix/` on disk as the single source of truth so switching models, delegating to subagents, or resuming in another agent never requires re-scanning the entire repository:
-
-- **Context-pinned coordinates**: Auto records exact target file paths, seam invariants, and focused check commands in `.matrix/runs/<id>/brief.md`; Classic pins them in `artifacts/design.md` and `artifacts/plan.md`.
-- **Lightweight subagent coding**: When the host supports write subagents on a fast, cost-effective model (e.g. `flash`, `haiku`, `sonnet`), the lead agent can delegate bounded implementation slices (`--executor subagent` in Classic, or slice delegation during `execute` in Auto) while keeping exclusive ownership of Runtime state transitions, check execution, and verification.
-- **Direct cross-agent resume**: Because Claude Code, Codex, ZCode, opencode, and Kimi Code share the workspace `.matrix/` ledger, another agent can take over simply by running `$matrix` (`--executor handoff:<agent-id>` records the actor in Classic) and reading the minimal resume set (`inspect` + `brief.md` or `design.md`/`plan.md`).
-
----
-
-## Integration with Matt Pocock's Skills
-
-This section describes the Classic workflow. In Auto, Matt Skills are optional: Matrix neither requires them nor checks their hashes, and carries the practices it relies on in its own reference docs (ADR-0005).
-
-Prim uses Matrix's own capability. Matrix reviews all 27 official Matt v1.3.1 roles, installs the 25 compatible Skills, and lets Arch automatically invoke only this reviewed ten-capability cohort:
-
-| Phase | Capability | Trigger |
-|---|---|---|
-| open | `/grilling` | Material ambiguity or explicit stress-test request |
-| open/design | `/domain-modeling` | Unclear vocabulary, invariants, or architectural decisions |
-| design | `/research` | Required external facts are unavailable in the repository |
-| design | `/prototype` | A material design question needs disposable evidence |
-| design | `/codebase-design` | A deep-module, interface, or test-seam decision remains |
-| design/build | `/writing-for-agents` | The Contract changes agent-facing instructions or pointer-reached documents |
-| build | `/tdd` | Observable behavior changes at a testable seam |
-| build | `/diagnosing-bugs` | An actual failure exists and root cause is unknown |
-| build | `/wizard` | The Contract requires generated human-run shell steps; Matrix never runs them end-to-end |
-| verify | `/code-review` | Standards and Spec review evidence is required |
-
-Matrix may recommend but never nest these user-invoked handoffs: `setup-matt-pocock-skills`, `improve-codebase-architecture`, `wayfinder`, `handoff`, `retro`, and `to-questionnaire`. The user explicitly runs them outside the active phase; selected output may enter a governed Change.
-
-Arch records a Runtime-managed review receipt after `code-review`, binding its fixed point and committed HEAD diff to the current Contract, review evidence, and workspace. A normal `code-review` receipt requires a clean candidate worktree outside Matrix-managed assets. When Git has no usable baseline, the committed diff is empty, staged/unstaged/untracked candidate files still exist, or the correctly installed capability fails, Matrix may perform one explicitly labelled same-capability fallback for that revision. The `uncommitted-worktree` fallback binds both the fixed point and a content hash of the complete worktree candidate. Installation-integrity failures never fall back. A heading or self-description without the matching receipt cannot advance Verify.
-
-Installed standalone Skills are `ask-matt`, `grill-with-docs`, `triage`, `to-spec`, `to-tickets`, `grill-me`, `teach`, `wait-what`, and `pr`. `implement` and `implement-spec` are incompatible because they can take over TDD/review/staging/commit effects owned by Matrix, so 0.1.7 neither installs nor manages them. Pre-existing copies (including any legacy `resolving-merge-conflicts`) are preserved and reported as unmanaged extras. Installation never grants automatic invocation, and no companion may transition, commit, archive, recover, or write Matrix state.
-
----
-
-**Key difference**: Matt Pocock's skills are individual tools. Matrix adds:
-- **State persistence**: Survives context loss
-- **Phase enforcement**: Full cannot skip Design; lightweight cannot edit implementation before its confirmed Open Contract
-- **Evidence requirements**: Guards check for artifacts, not assertions
-- **Transition logging**: Full audit trail of phase changes
-
----
-
-## Auditing an External Skill
-
-Before adopting a Skill from outside Matrix, scan it for conflict risk:
-
-```bash
-# Read-only static scan; none of the Skill's scripts are executed
-matrix skills audit ./path/to/skill
-matrix skills audit some-skill-name
-```
-
-Matrix never installs a Skill on its own. When Auto lacks a capability, it suggests `npx skills find <keyword>` and leaves the decision to you.
+- **Only `PRODUCT.md` (≤ 10 lines)** at your project root — readable by humans and AI in 5 seconds.
+- **No `.matrix/` folder, no runtime lockfiles, no database.**
+- **Zero-intrusion `SessionStart` hook (in `agy`)**: quietly loads `PRODUCT.md` when present, stays completely silent (`{}`) on projects without one, and never blocks normal chats or quick typo fixes.
 
 ---
 

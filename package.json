@@ -1,20 +1,21 @@
 {
   "name": "@rosenfan/matrix",
-  "version": "0.3.0",
-  "description": "Single-entry autonomous workflow for agent skills: an auto run protocol with runtime-executed checks, plus the classic five-phase software workflow.",
+  "version": "0.4.0",
+  "description": "AI coding guardrails for solo builders and Vibe Coders: 3 core Agent Skills (matrix-init, matrix, matrix-prune) packaged as a standard Agent Plugin.",
   "license": "MIT",
   "type": "module",
   "bin": {
     "matrix": "bin/matrix.js"
   },
   "files": [
+    "plugin.json",
+    ".claude-plugin/plugin.json",
+    "hooks.json",
+    "hooks/",
+    "skills/",
+    "locales/",
     "bin/",
     "src/",
-    "assets/skills",
-    "assets/skills-zh-CN",
-    "!assets/skills/**/__pycache__",
-    "!assets/skills/**/test_*.py",
-    "!assets/skills-zh-CN/**/__pycache__",
     "README.md",
     "README.zh-CN.md",
     "LICENSE"
@@ -39,10 +40,12 @@
     "access": "public"
   },
   "keywords": [
-    "claude-code",
+    "antigravity",
+    "agy",
+    "agent-plugin",
     "agent-skills",
-    "workflow",
-    "tdd",
-    "ai"
+    "claude-code",
+    "vibe-coding",
+    "guardrails"
   ]
 }

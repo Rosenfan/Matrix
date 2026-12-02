@@ -1,36 +1,7 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
 # Node.js
 node_modules/
 *.tgz
-# Zero-dependency package: an empty lockfile has no value and goes stale
 package-lock.json
-
-# Virtual environments
-.venv/
-venv/
-ENV/
-env/
 
 # IDE
 .vscode/
@@ -43,41 +14,12 @@ env/
 .DS_Store
 Thumbs.db
 
-# Matrix runtime and local development state
-.matrix/
-.zcode/
+# Local agent directories and internal design notes
 .agents/
+.claude/
+.zcode/
 .codex/
-.comet/
-skills-lock.json
+.matrix/
 AGENTS.md
 CLAUDE.md
-
-# Local Agent configuration and development-only skills
-.claude/rules/
-.claude/settings.local.json
-.claude/skills/*
-!.claude/skills/matrix/
-!.claude/skills/matrix-*/
-
-# Internal workflow records and development notes
 docs/
-
-# Complementary skills from Matt Pocock (install separately)
-.claude/skills/code-review/
-.claude/skills/codebase-design/
-.claude/skills/diagnosing-bugs/
-.claude/skills/domain-modeling/
-.claude/skills/grill-with-docs/
-.claude/skills/grilling/
-.claude/skills/handoff/
-.claude/skills/implement/
-.claude/skills/improve-codebase-architecture/
-.claude/skills/prototype/
-.claude/skills/research/
-.claude/skills/tdd/
-# >>> Comet managed project state >>>
-!/.comet/
-/.comet/*
-!/.comet/config.yaml
-# <<< Comet managed project state <<<

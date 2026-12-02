@@ -1,0 +1,19 @@
+{
+  "name": "matrix",
+  "version": "0.4.0",
+  "description": "AI coding guardrails for solo builders and Vibe Coders: set PRODUCT.md boundaries, challenge requests with 3-tier options before editing, verify with real tests and plain-language steps, and prune bloat safely.",
+  "author": {
+    "name": "Rosenfan",
+    "url": "https://github.com/Rosenfan"
+  },
+  "homepage": "https://github.com/Rosenfan/Matrix#readme",
+  "repository": "https://github.com/Rosenfan/Matrix",
+  "license": "MIT",
+  "keywords": [
+    "agent-skills",
+    "guardrails",
+    "vibe-coding",
+    "workflow",
+    "plugin"
+  ]
+}

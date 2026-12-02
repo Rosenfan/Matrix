@@ -19,9 +19,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      # workflow.test.js drives the Python compatibility adapters directly.
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - run: node --test
       - run: npm run pack:check

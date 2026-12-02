@@ -1,0 +1,12 @@
+{
+  "matrix-product-anchor": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./hooks/product-anchor.mjs",
+        "timeout": 5
+      }
+    ]
+  }
+}
