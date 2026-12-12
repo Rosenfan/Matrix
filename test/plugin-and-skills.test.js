@@ -21,6 +21,9 @@ test("plugin.json complies strictly with Antigravity manifest fields", () => {
   assert.equal(manifest.version, pkg.version);
   assert.ok(typeof manifest.description === "string" && manifest.description.length > 20);
   assert.ok(Array.isArray(manifest.suggestedPrompts) && manifest.suggestedPrompts.length === 3);
+  for (const prompt of manifest.suggestedPrompts) {
+    assert.match(prompt, /\$matrix/);
+  }
   assert.ok(manifest.homepage.startsWith("https://"));
   assert.ok(manifest.repository.url.startsWith("https://"));
 });
@@ -45,37 +48,36 @@ test("hooks.json uses Antigravity flat SessionStart contract and references an e
   assert.ok(fs.existsSync(path.join(root, "hooks", "product-anchor.mjs")));
 });
 
-test("root PRODUCT.md exists and stays within 10 lines", () => {
-  const productFile = path.join(root, "PRODUCT.md");
-  assert.ok(fs.existsSync(productFile));
-  const raw = fs.readFileSync(productFile, "utf8").trimEnd();
+test("root PROJECT.md exists, stays within 1 page (30-50 lines), and replaces legacy PRODUCT.md", () => {
+  assert.equal(fs.existsSync(path.join(root, "PRODUCT.md")), false, "Legacy PRODUCT.md should be replaced by PROJECT.md");
+  const projectFile = path.join(root, "PROJECT.md");
+  assert.ok(fs.existsSync(projectFile));
+  const raw = fs.readFileSync(projectFile, "utf8").trimEnd();
   const lines = raw.split(/\r?\n/);
-  assert.ok(lines.length > 0 && lines.length <= 10, `PRODUCT.md has ${lines.length} lines, expected <= 10`);
+  assert.ok(lines.length >= 25 && lines.length <= 55, `PROJECT.md has ${lines.length} lines, expected 1-page (~30-50 lines)`);
   assert.match(raw, /Non-Goals|明确不做/);
+  assert.match(raw, /模块地图|Module Map/);
+  assert.match(raw, /决策|否决|Decisions/);
+  assert.match(raw, /- Verify: `/);
 });
 
-test("all 3 core skills exist in EN and zh-CN with valid frontmatter and v0.4 rules", () => {
-  const skillNames = ["matrix-init", "matrix", "matrix-prune"];
+test("unified matrix skill exists in EN and zh-CN with scripts/fact-check.mjs and v0.5 rules", () => {
+  assert.ok(fs.existsSync(path.join(root, "skills", "matrix", "scripts", "fact-check.mjs")));
+
   for (const base of [path.join(root, "skills"), path.join(root, "locales", "zh-CN", "skills")]) {
     const entries = fs.readdirSync(base, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
-    assert.deepEqual(entries, [...skillNames].sort(), `Unexpected skill list in ${base}`);
+    assert.deepEqual(entries, ["matrix"], `Expected only unified matrix skill in ${base}`);
 
-    for (const skill of skillNames) {
-      const content = fs.readFileSync(path.join(base, skill, "SKILL.md"), "utf8");
-      assert.match(content, new RegExp(`^---\\r?\\nname: ${skill}\\r?\\ndescription:`, "m"));
-      assert.match(content, /PRODUCT\.md/);
-      assert.equal(content.includes("matrix-runtime.mjs"), false, `${skill} must not reference legacy runtime`);
-      assert.equal(content.includes(".matrix/"), false, `${skill} must not reference legacy .matrix/`);
-    }
-
-    const matrixSkill = fs.readFileSync(path.join(base, "matrix", "SKILL.md"), "utf8");
-    assert.match(matrixSkill, /3\s*(?:plain-language\s*)?(?:options|concrete|steps)|三档|3\s*条/);
-
-    const pruneSkill = fs.readFileSync(path.join(base, "matrix-prune", "SKILL.md"), "utf8");
-    assert.match(pruneSkill, /Subtract Only|只做减法/i);
-    assert.match(pruneSkill, /no changes needed|不用改/);
+    const content = fs.readFileSync(path.join(base, "matrix", "SKILL.md"), "utf8");
+    assert.match(content, /^---\r?\nname: matrix\r?\ndescription:/m);
+    assert.match(content, /PROJECT\.md/);
+    assert.match(content, /scripts\/fact-check\.mjs/);
+    assert.match(content, /one concrete recommendation|唯一主推方案/);
+    assert.match(content, /Never reject|严禁以代码风格/);
+    assert.equal(content.includes("matrix-runtime.mjs"), false, "must not reference legacy runtime");
+    assert.equal(content.includes(".matrix/"), false, "must not reference legacy .matrix/");
   }
 });

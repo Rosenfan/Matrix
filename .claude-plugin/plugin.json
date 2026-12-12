@@ -1,7 +1,7 @@
 {
   "name": "matrix",
-  "version": "0.4.0",
-  "description": "AI coding guardrails for solo builders and Vibe Coders: set PRODUCT.md boundaries, challenge requests with 3-tier options before editing, verify with real tests and plain-language steps, and prune bloat safely.",
+  "version": "0.5.0",
+  "description": "Local product lead and anti-slacking reviewer for solo builders and Vibe Coders: single $matrix entry, living 1-page PROJECT.md anchor, one clear recommendation before editing, and deterministic fact-check + independent read-only review before handoff.",
   "author": {
     "name": "Rosenfan",
     "url": "https://github.com/Rosenfan"

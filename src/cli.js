@@ -6,7 +6,7 @@ import { LANGUAGES, SCOPES, TARGETS, installSkills, uninstallSkills } from "./in
 const packagePath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "package.json");
 const version = JSON.parse(fs.readFileSync(packagePath, "utf8")).version;
 
-const HELP = `Matrix ${version} — AI coding guardrails for solo builders and Vibe Coders
+const HELP = `Matrix ${version} — Local product lead & anti-slacking reviewer for solo builders and Vibe Coders
 
 Recommended install (Antigravity):
   agy plugin install https://github.com/Rosenfan/Matrix
@@ -20,7 +20,7 @@ Options:
   --target <${Object.keys(TARGETS).join("|")}>    Skill directory (default: agents -> .agents/skills)
   --global                          Install/uninstall in user home directory
   --scope <${SCOPES.join("|")}>          Installation scope (default: project)
-  --force                           Overwrite existing Matrix skills
+  --force                           Overwrite existing Matrix skill and clean retired v0.4 skills
   --dry-run                         Preview without writing or deleting files
   --json                            Output JSON
   -h, --help                        Show help
@@ -84,10 +84,14 @@ function formatInstallText(result) {
   const lines = [
     `${prefix} ${result.installed.join(", ")} (${result.language}) -> ${result.destination}`
   ];
-  if (result.retiredPresent?.length) {
-    lines.push(`Note: found retired v0.3 skills (${result.retiredPresent.join(", ")}) in ${result.destination}; remove them if unused.`);
+  if (result.cleanedRetired?.length) {
+    const cleanVerb = result.code === "DRY_RUN" ? "Would remove" : "Removed";
+    lines.push(`${cleanVerb} retired v0.4 skills: ${result.cleanedRetired.join(", ")}`);
   }
-  lines.push("Next: run matrix-init in your coding agent to create PRODUCT.md.");
+  if (result.retiredPresent?.length) {
+    lines.push(`Note: found retired skills (${result.retiredPresent.join(", ")}) in ${result.destination}; remove them if unused.`);
+  }
+  lines.push("Next: invoke $matrix in your coding agent to set up PROJECT.md or review your next change.");
   return lines.join("\n");
 }
 
@@ -95,7 +99,7 @@ function formatUninstallText(result) {
   const prefix = result.code === "DRY_RUN" ? "[dry-run] Would remove" : "Removed";
   return result.removed.length
     ? `${prefix} ${result.removed.join(", ")} from ${result.destination}`
-    : `No Matrix v0.4 skills found in ${result.destination}`;
+    : `No Matrix skills found in ${result.destination}`;
 }
 
 export async function main(argv, { home, stdout = console.log, stderr = console.error } = {}) {

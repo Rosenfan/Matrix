@@ -18,7 +18,7 @@ function runHookProcess(stdinText) {
   });
 }
 
-test("evaluateSessionStart returns {} when cwd has no PRODUCT.md even when process.cwd() has one", (t) => {
+test("evaluateSessionStart returns {} when cwd has no anchor even when process.cwd() has one", (t) => {
   const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "matrix-hook-empty-"));
   t.after(() => fs.rmSync(emptyDir, { recursive: true, force: true }));
 
@@ -28,41 +28,47 @@ test("evaluateSessionStart returns {} when cwd has no PRODUCT.md even when proce
   assert.deepEqual(evaluateSessionStart({}), {});
 });
 
-test("evaluateSessionStart injects PRODUCT.md from payload cwd or workspacePaths", (t) => {
+test("evaluateSessionStart prefers PROJECT.md and falls back to legacy PRODUCT.md", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "matrix-hook-doc-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  fs.writeFileSync(path.join(dir, "PRODUCT.md"), "# Demo\n- Keep it tiny.\n");
 
-  const fromCwd = evaluateSessionStart({ cwd: dir });
-  assert.match(fromCwd.injectSteps[0].systemMessage.systemMessage, /# Demo/);
-  assert.match(fromCwd.injectSteps[0].systemMessage.systemMessage, /Keep it tiny\./);
+  fs.writeFileSync(path.join(dir, "PRODUCT.md"), "# Legacy\n- Old boundary.\n");
+  const legacy = evaluateSessionStart({ cwd: dir });
+  assert.match(legacy.injectSteps[0].systemMessage.systemMessage, /PRODUCT\.md/);
+  assert.match(legacy.injectSteps[0].systemMessage.systemMessage, /Old boundary\./);
+
+  fs.writeFileSync(path.join(dir, "PROJECT.md"), "# Modern\n- New 1-page anchor.\n");
+  const modern = evaluateSessionStart({ cwd: dir });
+  assert.match(modern.injectSteps[0].systemMessage.systemMessage, /PROJECT\.md/);
+  assert.match(modern.injectSteps[0].systemMessage.systemMessage, /New 1-page anchor\./);
+  assert.doesNotMatch(modern.injectSteps[0].systemMessage.systemMessage, /Old boundary\./);
 
   const fromWorkspace = evaluateSessionStart({ workspacePaths: [dir] });
-  assert.match(fromWorkspace.injectSteps[0].systemMessage.systemMessage, /Keep it tiny\./);
+  assert.match(fromWorkspace.injectSteps[0].systemMessage.systemMessage, /New 1-page anchor\./);
 });
 
-test("evaluateSessionStart ignores empty PRODUCT.md and truncates oversized PRODUCT.md", (t) => {
+test("evaluateSessionStart ignores empty anchor and truncates oversized PROJECT.md", (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "matrix-hook-edge-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-  fs.writeFileSync(path.join(dir, "PRODUCT.md"), "   \n  ");
+  fs.writeFileSync(path.join(dir, "PROJECT.md"), "   \n  ");
   assert.deepEqual(evaluateSessionStart({ cwd: dir }), {});
 
-  fs.writeFileSync(path.join(dir, "PRODUCT.md"), "x".repeat(2500));
+  fs.writeFileSync(path.join(dir, "PROJECT.md"), "x".repeat(4500));
   const result = evaluateSessionStart({ cwd: dir });
   const text = result.injectSteps[0].systemMessage.systemMessage;
   assert.match(text, /\.\.\.\(truncated\)$/);
-  assert.ok(text.length < 2300);
+  assert.ok(text.length < 4300);
 });
 
-test("hook CLI reads stdin, injects repo PRODUCT.md when targeted, and fails open on bad input", (t) => {
+test("hook CLI reads stdin, injects repo PROJECT.md when targeted, and fails open on bad input", (t) => {
   const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "matrix-hook-cli-"));
   t.after(() => fs.rmSync(emptyDir, { recursive: true, force: true }));
 
   const present = runHookProcess(JSON.stringify({ cwd: root }));
   assert.equal(present.status, 0);
   const parsed = JSON.parse(present.stdout);
-  assert.match(parsed.injectSteps[0].systemMessage.systemMessage, /Matrix v0\.4/);
+  assert.match(parsed.injectSteps[0].systemMessage.systemMessage, /Matrix v0\.5/);
 
   const absent = runHookProcess(JSON.stringify({ cwd: emptyDir }));
   assert.equal(absent.status, 0);

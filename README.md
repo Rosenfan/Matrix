@@ -1,20 +1,20 @@
 # Matrix
 
-**AI coding guardrails for solo builders and Vibe Coders.**
+**A local product lead and anti-slacking reviewer for solo builders and Vibe Coders.**
 
 [English](./README.md) | **[中文](./README.zh-CN.md)**
 
 ---
 
-## Why Matrix?
+## Why Matrix v0.5?
 
-Modern AI coding models write code fast. Too fast. Without guardrails, three things happen to almost every project:
+If you build with AI coding agents, you have probably fallen into the **copy-paste loop**: you ask your local agent to build something, lose confidence when it says "Done!" or suggests messy patches, and paste code back into a web chat to ask for a second opinion.
 
-1. **You ask for an idea, and the AI says "yes" to everything** — after 20 prompts your app is bloated and fragile.
-2. **After edits, you get a wall of code diff** — it says "Done!", yet you can't tell whether it actually tested anything or broke existing flows.
-3. **You ask "how can I clean up or improve this?"** — and the AI invents new modules and rewrites everything until it crashes.
+Matrix v0.5 puts that **big-picture product lead + independent reviewer** directly inside your local repo — with **one command (`$matrix`)**, **one living 1-page `PROJECT.md`**, and **zero `.matrix/` state bloat**:
 
-Matrix v0.4 doesn't micro-manage how the AI writes code. It puts **3 simple guardrails** around your project — plus one tiny `PRODUCT.md` boundary file (≤ 10 lines). No hidden `.matrix/` folder, no state machine bloat.
+1. **One entry (`$matrix`), zero guesswork**: New idea, messy existing repo, feature request, bug fix, cleanup, or "what should I do next?" — just invoke `$matrix`. It reads your repo first and picks the right mode automatically.
+2. **One clear recommendation (no 3-option buck-passing)**: Before editing code, it reads `PROJECT.md` and real files, asks at most **1 blocking question**, and gives **one concrete recommendation** (including telling you honestly when *not* to build something).
+3. **Anti-slacking handoff you can trust**: Before handing off code, it runs a zero-dependency deterministic fact-check script (real file changes, test-weakening scan, real verification command run), spins up an independent read-only review to catch stubs/fake logic, and delivers a **4-part plain-language summary + next-step compass**.
 
 ---
 
@@ -26,7 +26,7 @@ Matrix v0.4 doesn't micro-manage how the AI writes code. It puts **3 simple guar
 agy plugin install https://github.com/Rosenfan/Matrix
 ```
 
-Includes the 3 core skills plus a lightweight, zero-intrusion `SessionStart` hook that automatically reminds the agent of your `PRODUCT.md` when a project has one.
+Includes the unified `$matrix` skill, its bundled `fact-check.mjs` script, and a zero-intrusion `SessionStart` hook that loads `PROJECT.md` (with automatic fallback for legacy `PRODUCT.md`) and stays silent (`{}`) on projects without one.
 
 ### Option 2: Claude Code Plugin
 
@@ -43,25 +43,28 @@ npx @rosenfan/matrix install
 npx @rosenfan/matrix install --lang zh-CN
 ```
 
-Add `--target claude` (`.claude/skills`), `--target zcode` (`.zcode/skills`), or `--global` if needed. To remove: `npx @rosenfan/matrix uninstall`.
+Add `--target claude` (`.claude/skills`), `--target zcode` (`.zcode/skills`), or `--global` if needed.
+Upgrading from v0.4? Run `npx @rosenfan/matrix install --force` — it updates `$matrix` and automatically cleans up the retired `matrix-init` and `matrix-prune` directories. To remove completely: `npx @rosenfan/matrix uninstall`.
 
 ---
 
-## The 3 Commands
+## How `$matrix` Works
 
-| Command | When to use it | What it actually does |
-| --- | --- | --- |
-| **`matrix-init`** | Starting a fuzzy new idea, or opening an existing messy repo | **New project**: asks 3 plain questions and creates a ≤10-line `PRODUCT.md` (including what NOT to build).<br>**Existing project**: reads first without editing code, gives a plain-language Feature Map + Bloat Spots + draft `PRODUCT.md`, and reminds you to take a Git savepoint. |
-| **`matrix`** | Asking for a new feature, behavior change, or bug fix | Checks `PRODUCT.md`, challenges unnecessary bloat, and gives **3 plain options (Don't change / Minimal / Full)** — **stops and waits for your pick** before touching code.<br>After coding, runs real test/build checks and gives **3 plain-language steps** you can click/run yourself to verify. *(Pure Q&A and 1-line typo fixes skip the gate.)* |
-| **`matrix-prune`** | After finishing a milestone, when the app feels bloated or messy | **Subtract-only iron law**: never proposes new features or big rewrites. Scans against `PRODUCT.md` for dead code, duplicates, off-scope bloat, and real crash bugs, sorted from **low risk → high risk**, then cleans only what you check off and runs the full test suite. |
+| Situation | What `$matrix` does automatically |
+| --- | --- |
+| **New idea or existing repo without `PROJECT.md`** | Reads first without editing code, asks at most 1 question at a time, and creates a living **1-page `PROJECT.md`** (30–50 lines: purpose & non-goals, module map, rejected ideas, verification commands). |
+| **Feature, change, bug fix, or "what next?"** | Checks `PROJECT.md` + real code, restates your real goal, challenges pseudo-requirements, and gives **one clear recommendation + trade-off** — waits for your OK before editing. |
+| **After coding** | Runs `scripts/fact-check.mjs` (real diff + test-weakening scan + real verification command) → independent read-only review for substantive slacking → **4-part plain-language handoff** + restrained next-step compass. |
+| **"This repo feels messy — clean it up"** | **Subtract-only**: cleans zero-risk dead code autonomously after checking for a clean Git savepoint, and surfaces only the top 1–3 structural trade-offs with one clear recommendation each. |
+
+*(Pure Q&A, read-only lookups, and obvious 1-line typo fixes skip the gate automatically.)*
 
 ---
 
 ## What It Puts in Your Project
 
-- **Only `PRODUCT.md` (≤ 10 lines)** at your project root — readable by humans and AI in 5 seconds.
-- **No `.matrix/` folder, no runtime lockfiles, no database.**
-- **Zero-intrusion `SessionStart` hook (in `agy`)**: quietly loads `PRODUCT.md` when present, stays completely silent (`{}`) on projects without one, and never blocks normal chats or quick typo fixes.
+- **Only `PROJECT.md` (1 page, 30–50 lines)** at your project root — automatically kept up to date by `$matrix` (and backward-compatible with v0.4 `PRODUCT.md`).
+- **No `.matrix/` folder, no runtime lockfiles, zero npm dependencies.**
 
 ---
 

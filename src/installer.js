@@ -3,8 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const MATRIX_SKILLS = Object.freeze(["matrix-init", "matrix", "matrix-prune"]);
+export const MATRIX_SKILLS = Object.freeze(["matrix"]);
+export const RETIRED_V04_SKILLS = Object.freeze(["matrix-init", "matrix-prune"]);
 export const RETIRED_SKILLS = Object.freeze([
+  ...RETIRED_V04_SKILLS,
   "matrix-open", "matrix-design", "matrix-build", "matrix-verify",
   "matrix-archive", "matrix-hotfix", "matrix-tweak", "matrix-status",
   "matrix-claude", "matrix-handoff"
@@ -18,6 +20,7 @@ export const TARGETS = Object.freeze({
 });
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SHARED_SCRIPTS_DIR = path.join(PACKAGE_ROOT, "skills", "matrix", "scripts");
 
 function pathExists(targetPath) {
   try {
@@ -57,6 +60,9 @@ export function sourceSkillsDir(language = "en") {
       throw new Error(`Matrix package is incomplete: missing ${language} skill "${skill}".`);
     }
   }
+  if (!fs.existsSync(path.join(SHARED_SCRIPTS_DIR, "fact-check.mjs"))) {
+    throw new Error("Matrix package is incomplete: missing skills/matrix/scripts/fact-check.mjs.");
+  }
   return dir;
 }
 
@@ -68,8 +74,9 @@ export function targetSkillsDir({ target = "agents", scope = "project", cwd = pr
 }
 
 /**
- * Copy the 3 Matrix v0.4 skills into a target skill directory without creating `.matrix/`
- * or touching unrelated user skills.
+ * Copy the unified Matrix v0.5 skill (plus scripts/fact-check.mjs) into a target
+ * skill directory without creating `.matrix/` or touching unrelated user skills.
+ * When `force` is true, also removes leftover retired v0.4 skill directories.
  */
 export function installSkills({
   target = "agents",
@@ -91,6 +98,7 @@ export function installSkills({
   const srcDir = sourceSkillsDir(language);
   const destination = targetSkillsDir({ target, scope, cwd: resolvedCwd, home });
   const existing = MATRIX_SKILLS.filter((skill) => pathExists(path.join(destination, skill)));
+  const retiredV04Present = RETIRED_V04_SKILLS.filter((skill) => pathExists(path.join(destination, skill)));
   const retiredPresent = RETIRED_SKILLS.filter((skill) => pathExists(path.join(destination, skill)));
 
   if (existing.length > 0 && !force) {
@@ -101,12 +109,25 @@ export function installSkills({
     );
   }
 
+  const cleanedRetired = force ? [...retiredV04Present] : [];
+  const remainingRetired = force
+    ? retiredPresent.filter((skill) => !RETIRED_V04_SKILLS.includes(skill))
+    : retiredPresent;
+
   if (!dryRun) {
     fs.mkdirSync(destination, { recursive: true });
     for (const skill of MATRIX_SKILLS) {
       const dst = path.join(destination, skill);
       if (pathExists(dst)) fs.rmSync(dst, { recursive: true, force: true });
       fs.cpSync(path.join(srcDir, skill), dst, { recursive: true });
+
+      const dstScripts = path.join(dst, "scripts");
+      if (!pathExists(dstScripts)) {
+        fs.cpSync(SHARED_SCRIPTS_DIR, dstScripts, { recursive: true });
+      }
+    }
+    for (const oldSkill of cleanedRetired) {
+      fs.rmSync(path.join(destination, oldSkill), { recursive: true, force: true });
     }
   }
 
@@ -118,12 +139,13 @@ export function installSkills({
     scope,
     language,
     installed: [...MATRIX_SKILLS],
-    retiredPresent
+    cleanedRetired,
+    retiredPresent: remainingRetired
   };
 }
 
 /**
- * Remove only the 3 Matrix v0.4 skill directories from the target directory.
+ * Remove Matrix v0.5 and any leftover retired v0.4 skill directories from the target directory.
  */
 export function uninstallSkills({
   target = "agents",
@@ -139,7 +161,7 @@ export function uninstallSkills({
   const removed = [];
   const skipped = [];
 
-  for (const skill of MATRIX_SKILLS) {
+  for (const skill of [...MATRIX_SKILLS, ...RETIRED_V04_SKILLS]) {
     const dst = path.join(destination, skill);
     if (pathExists(dst)) {
       if (!dryRun) fs.rmSync(dst, { recursive: true, force: true });
