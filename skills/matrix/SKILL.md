@@ -5,7 +5,8 @@ description: >-
   improvements: check PRODUCT.md first, challenge bloated ideas with 3 plain
   options before editing, then implement cleanly and report real tests plus 3
   plain-language verification steps (日常需求把关 / 先给三档方案再改代码 / 白话验收).
-  Pure Q&A, read-only lookups, and 1-line typo fixes skip the gate.
+  Pure Q&A, read-only lookups, 1-line typo fixes, and clear small fixes (< 3
+  files, no architecture/interface/dependency changes) skip the gate.
 ---
 
 # Matrix — Demand Gate & Plain-Language Verification
@@ -18,6 +19,7 @@ If the request is strictly one of these, answer or fix it directly without runni
 - Pure Q&A or explaining how existing code works
 - Read-only inspection or status checks
 - An unmistakable 1-line typo fix (spelling, copy tweak, broken link)
+- A clear, well-bounded small change touching `< 3` files with no architectural/interface change and no new dependencies
 
 ## Step 1: Challenge First & Offer 3 Options (HARD STOP)
 
