@@ -1,7 +1,7 @@
 {
   "name": "@rosenfan/matrix",
-  "version": "0.4.0",
-  "description": "AI coding guardrails for solo builders and Vibe Coders: 3 core Agent Skills (matrix-init, matrix, matrix-prune) packaged as a standard Agent Plugin.",
+  "version": "0.5.0",
+  "description": "Local product lead and anti-slacking reviewer for solo builders and Vibe Coders: single $matrix entry, living PROJECT.md anchor, and deterministic fact-check verification.",
   "license": "MIT",
   "type": "module",
   "bin": {

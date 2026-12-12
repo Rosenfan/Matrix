@@ -17,17 +17,17 @@ function runNpm(args) {
   return spawnSync(executable, invocation, { cwd: root, encoding: "utf8" });
 }
 
-test("package.json publishes v0.4.0 with zero dependencies", () => {
+test("package.json publishes v0.5.0 with zero dependencies", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
   assert.equal(manifest.name, "@rosenfan/matrix");
-  assert.equal(manifest.version, "0.4.0");
+  assert.equal(manifest.version, "0.5.0");
   assert.equal(manifest.bin.matrix, "bin/matrix.js");
   assert.equal(manifest.dependencies, undefined);
   assert.equal(manifest.devDependencies, undefined);
   assert.equal(manifest.scripts.prepublishOnly, "npm run test && npm run pack:check");
 });
 
-test("npm tarball includes plugin/skills/hooks/CLI and excludes docs, PRODUCT.md, tests, and Python", () => {
+test("npm tarball includes unified matrix skill + fact-check.mjs and excludes docs, PROJECT.md, tests, and retired skills", () => {
   const pack = runNpm(["pack", "--dry-run", "--json"]);
   assert.equal(pack.status, 0, pack.stderr);
   const parsed = JSON.parse(pack.stdout);
@@ -38,12 +38,9 @@ test("npm tarball includes plugin/skills/hooks/CLI and excludes docs, PRODUCT.md
     ".claude-plugin/plugin.json",
     "hooks.json",
     "hooks/product-anchor.mjs",
-    "skills/matrix-init/SKILL.md",
     "skills/matrix/SKILL.md",
-    "skills/matrix-prune/SKILL.md",
-    "locales/zh-CN/skills/matrix-init/SKILL.md",
+    "skills/matrix/scripts/fact-check.mjs",
     "locales/zh-CN/skills/matrix/SKILL.md",
-    "locales/zh-CN/skills/matrix-prune/SKILL.md",
     "bin/matrix.js",
     "src/cli.js",
     "src/installer.js",
@@ -57,8 +54,11 @@ test("npm tarball includes plugin/skills/hooks/CLI and excludes docs, PRODUCT.md
 
   for (const file of files) {
     assert.equal(file.startsWith("docs/"), false, `Unexpected docs file in tarball: ${file}`);
-    assert.equal(file.includes("matrix_v04_handoff"), false);
+    assert.equal(file.includes("matrix_v05_handoff"), false);
+    assert.notEqual(file, "PROJECT.md");
     assert.notEqual(file, "PRODUCT.md");
+    assert.equal(file.includes("matrix-init"), false, `Retired skill in tarball: ${file}`);
+    assert.equal(file.includes("matrix-prune"), false, `Retired skill in tarball: ${file}`);
     assert.equal(file.startsWith("test/"), false, `Unexpected test file in tarball: ${file}`);
     assert.equal(file.startsWith(".agents/"), false, `Unexpected .agents file in tarball: ${file}`);
     assert.equal(file.endsWith(".py"), false, `Unexpected Python file in tarball: ${file}`);

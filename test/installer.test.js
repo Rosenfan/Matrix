@@ -16,7 +16,7 @@ function makeTempDir(t, prefix) {
   return dir;
 }
 
-test("installSkills copies 3 skills cleanly without creating .matrix/ or touching other skills", (t) => {
+test("installSkills copies unified matrix skill + scripts/fact-check.mjs without touching other skills", (t) => {
   const project = makeTempDir(t, "matrix-install-");
   const unrelated = path.join(project, ".agents", "skills", "custom-skill");
   fs.mkdirSync(unrelated, { recursive: true });
@@ -25,15 +25,16 @@ test("installSkills copies 3 skills cleanly without creating .matrix/ or touchin
   const result = installSkills({ cwd: project });
   assert.equal(result.ok, true);
   assert.equal(result.code, "OK");
-  assert.deepEqual(result.installed, [...MATRIX_SKILLS]);
+  assert.deepEqual(result.installed, ["matrix"]);
   assert.equal(fs.existsSync(path.join(project, ".matrix")), false);
-  for (const skill of MATRIX_SKILLS) {
-    assert.ok(fs.existsSync(path.join(project, ".agents", "skills", skill, "SKILL.md")));
-  }
+  assert.ok(fs.existsSync(path.join(project, ".agents", "skills", "matrix", "SKILL.md")));
+  assert.ok(fs.existsSync(path.join(project, ".agents", "skills", "matrix", "scripts", "fact-check.mjs")));
+  assert.equal(fs.existsSync(path.join(project, ".agents", "skills", "matrix-init")), false);
+  assert.equal(fs.existsSync(path.join(project, ".agents", "skills", "matrix-prune")), false);
   assert.equal(fs.readFileSync(path.join(unrelated, "SKILL.md"), "utf8"), "# Custom\n");
 });
 
-test("installSkills supports zh-CN, alternate targets, global scope, and --force guard", (t) => {
+test("installSkills supports zh-CN (including scripts/fact-check.mjs), alternate targets, global scope, and --force guard", (t) => {
   const project = makeTempDir(t, "matrix-lang-");
   const home = makeTempDir(t, "matrix-home-");
 
@@ -44,7 +45,11 @@ test("installSkills supports zh-CN, alternate targets, global scope, and --force
 
   const zh = installSkills({ cwd: project, language: "zh-CN", target: "claude" });
   assert.equal(zh.ok, true);
-  assert.match(fs.readFileSync(path.join(project, ".claude", "skills", "matrix", "SKILL.md"), "utf8"), /三档白话方案/);
+  assert.match(fs.readFileSync(path.join(project, ".claude", "skills", "matrix", "SKILL.md"), "utf8"), /唯一主推方案/);
+  assert.ok(
+    fs.existsSync(path.join(project, ".claude", "skills", "matrix", "scripts", "fact-check.mjs")),
+    "zh-CN install must also copy scripts/fact-check.mjs"
+  );
 
   const blocked = installSkills({ cwd: project, language: "en", target: "claude" });
   assert.equal(blocked.ok, false);
@@ -52,43 +57,49 @@ test("installSkills supports zh-CN, alternate targets, global scope, and --force
 
   const forced = installSkills({ cwd: project, language: "en", target: "claude", force: true });
   assert.equal(forced.ok, true);
-  assert.match(fs.readFileSync(path.join(project, ".claude", "skills", "matrix", "SKILL.md"), "utf8"), /3 plain-language options/);
+  assert.match(fs.readFileSync(path.join(project, ".claude", "skills", "matrix", "SKILL.md"), "utf8"), /one concrete recommendation/);
 
   const globalZcode = installSkills({ scope: "global", target: "zcode", home });
   assert.equal(globalZcode.ok, true);
-  assert.ok(fs.existsSync(path.join(home, ".zcode", "skills", "matrix-prune", "SKILL.md")));
+  assert.ok(fs.existsSync(path.join(home, ".zcode", "skills", "matrix", "SKILL.md")));
+  assert.ok(fs.existsSync(path.join(home, ".zcode", "skills", "matrix", "scripts", "fact-check.mjs")));
 });
 
-test("installSkills detects retired v0.3 skills and uninstallSkills removes only v0.4 Matrix skills", (t) => {
-  const project = makeTempDir(t, "matrix-uninstall-");
-  const custom = path.join(project, ".agents", "skills", "keep-me");
-  const retired = path.join(project, ".agents", "skills", "matrix-open");
-  fs.mkdirSync(custom, { recursive: true });
-  fs.mkdirSync(retired, { recursive: true });
-  fs.writeFileSync(path.join(custom, "SKILL.md"), "keep");
-  fs.writeFileSync(path.join(retired, "SKILL.md"), "old");
+test("install --force and uninstall automatically clean retired v0.4 skills while keeping custom skills", (t) => {
+  const project = makeTempDir(t, "matrix-upgrade-");
+  const skillsRoot = path.join(project, ".agents", "skills");
+  for (const name of ["keep-me", "matrix", "matrix-init", "matrix-prune", "matrix-open"]) {
+    fs.mkdirSync(path.join(skillsRoot, name), { recursive: true });
+    fs.writeFileSync(path.join(skillsRoot, name, "SKILL.md"), name);
+  }
 
-  const installed = installSkills({ cwd: project });
-  assert.equal(installed.ok, true);
-  assert.deepEqual(installed.retiredPresent, ["matrix-open"]);
+  const upgraded = installSkills({ cwd: project, force: true });
+  assert.equal(upgraded.ok, true);
+  assert.deepEqual(upgraded.cleanedRetired, ["matrix-init", "matrix-prune"]);
+  assert.deepEqual(upgraded.retiredPresent, ["matrix-open"]);
+  assert.equal(fs.existsSync(path.join(skillsRoot, "matrix-init")), false);
+  assert.equal(fs.existsSync(path.join(skillsRoot, "matrix-prune")), false);
+  assert.ok(fs.existsSync(path.join(skillsRoot, "matrix", "scripts", "fact-check.mjs")));
+  assert.ok(fs.existsSync(path.join(skillsRoot, "keep-me", "SKILL.md")));
 
+  // Re-create retired v0.4 dir to confirm uninstall cleans both v0.5 and leftover v0.4 dirs
+  fs.mkdirSync(path.join(skillsRoot, "matrix-prune"), { recursive: true });
   const removed = uninstallSkills({ cwd: project });
   assert.equal(removed.ok, true);
-  assert.deepEqual(removed.removed, [...MATRIX_SKILLS]);
-  for (const skill of MATRIX_SKILLS) {
-    assert.equal(fs.existsSync(path.join(project, ".agents", "skills", skill)), false);
-  }
-  assert.ok(fs.existsSync(path.join(custom, "SKILL.md")));
+  assert.deepEqual(removed.removed, ["matrix", "matrix-prune"]);
+  assert.equal(fs.existsSync(path.join(skillsRoot, "matrix")), false);
+  assert.equal(fs.existsSync(path.join(skillsRoot, "matrix-prune")), false);
+  assert.ok(fs.existsSync(path.join(skillsRoot, "keep-me", "SKILL.md")));
 });
 
-test("CLI supports install/init/uninstall, --version, --help, and fails cleanly on invalid input", (t) => {
+test("CLI supports install --lang zh-CN (with fact-check.mjs), init, uninstall, --version, --help", (t) => {
   const project = makeTempDir(t, "matrix-cli-");
   const home = makeTempDir(t, "matrix-cli-home-");
   const env = { ...process.env, HOME: home, USERPROFILE: home };
 
   const ver = spawnSync(process.execPath, [cliBin, "--version"], { encoding: "utf8", env });
   assert.equal(ver.status, 0);
-  assert.equal(ver.stdout.trim(), "0.4.0");
+  assert.equal(ver.stdout.trim(), "0.5.0");
 
   const help = spawnSync(process.execPath, [cliBin, "--help"], { encoding: "utf8", env });
   assert.equal(help.status, 0);
@@ -97,6 +108,7 @@ test("CLI supports install/init/uninstall, --version, --help, and fails cleanly 
   const inst = spawnSync(process.execPath, [cliBin, "install", project, "--lang", "zh-CN", "--json"], { encoding: "utf8", env });
   assert.equal(inst.status, 0);
   assert.equal(JSON.parse(inst.stdout).ok, true);
+  assert.ok(fs.existsSync(path.join(project, ".agents", "skills", "matrix", "scripts", "fact-check.mjs")));
 
   const aliasInit = spawnSync(process.execPath, [cliBin, "init", project, "--force", "--json"], { encoding: "utf8", env });
   assert.equal(aliasInit.status, 0);
